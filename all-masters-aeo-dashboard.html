@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEO Dashboard — All Masters Plumbing</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0c0f; --surface: #12151a; --surface2: #1a1e26;
+    --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+    --text: #f0f2f5; --text2: #8a93a2; --text3: #4a5568;
+    --blue: #4f8ef7; --blue-dim: rgba(79,142,247,0.12);
+    --green: #3ecf8e; --green-dim: rgba(62,207,142,0.12);
+    --amber: #f59e0b; --amber-dim: rgba(245,158,11,0.12);
+    --red: #f87171; --red-dim: rgba(248,113,113,0.12);
+    --radius: 12px; --radius-sm: 8px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+  .shell { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Header */
+  .header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 10px var(--blue); display: inline-block; margin-right: 8px; }
+  .brand-label { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+  .subtitle { font-size: 12px; color: var(--text2); font-family: 'DM Mono', monospace; }
+
+  /* Controls */
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .date-group { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 8px 12px; }
+  .date-group label { font-size: 11px; color: var(--text2); white-space: nowrap; }
+  .date-group input[type="date"] { background: transparent; border: none; color: var(--text); font-family: 'DM Mono', monospace; font-size: 12px; outline: none; cursor: pointer; color-scheme: dark; }
+  .date-sep { font-size: 11px; color: var(--text3); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--blue); color: #fff; border: none; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity 0.15s; }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-ghost { background: var(--surface); border: 0.5px solid var(--border2); color: var(--text2); }
+  .btn-ghost:hover { color: var(--text); opacity: 1; background: var(--surface2); }
+
+  /* Status */
+  #status-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 24px; font-size: 12px; color: var(--text2); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .dot-loading { background: var(--amber); animation: pulse 1s ease-in-out infinite; }
+  .dot-ok { background: var(--green); }
+  .dot-err { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* API Key Modal */
+  #key-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 100; backdrop-filter: blur(4px); }
+  #key-modal.hidden { display: none; }
+  .modal-box { background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 28px; width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 16px; }
+  .modal-box h2 { font-size: 17px; font-weight: 600; }
+  .modal-box p { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .modal-box input { width: 100%; background: var(--surface2); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 12px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; outline: none; }
+  .modal-box input:focus { border-color: var(--blue); }
+  .modal-hint { font-size: 11px; color: var(--text3); }
+  .modal-steps { display: flex; flex-direction: column; gap: 8px; }
+  .modal-step { display: flex; gap: 10px; font-size: 12px; color: var(--text2); }
+  .step-num { width: 20px; height: 20px; border-radius: 50%; background: var(--blue-dim); color: var(--blue); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+
+  /* KPIs */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpi { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.2s; }
+  .kpi:hover { border-color: var(--border2); }
+  .kpi-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; }
+  .kpi-value { font-size: 28px; font-weight: 600; color: var(--text); letter-spacing: -0.5px; line-height: 1; }
+  .kpi-badge { display: inline-flex; align-items: center; font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 999px; width: fit-content; margin-top: 2px; }
+  .badge-green { background: var(--green-dim); color: var(--green); }
+  .badge-blue  { background: var(--blue-dim);  color: var(--blue); }
+  .badge-amber { background: var(--amber-dim); color: var(--amber); }
+
+  /* Panels */
+  .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 768px) { .panel-grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+  .panel-title { font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* Competitor bars */
+  .comp-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 0.5px solid var(--border); }
+  .comp-row:last-child { border-bottom: none; }
+  .comp-name { font-size: 12px; color: var(--text2); width: 165px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .comp-name.own { color: var(--blue); font-weight: 500; }
+  .comp-track { flex: 1; background: var(--surface2); border-radius: 3px; height: 6px; overflow: hidden; }
+  .comp-fill { height: 100%; border-radius: 3px; }
+  .comp-pct { font-size: 11px; color: var(--text2); font-family: 'DM Mono', monospace; width: 38px; text-align: right; }
+
+  /* Topic table */
+  .topic-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .topic-table th { font-size: 10px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; padding: 0 8px 10px; text-align: right; }
+  .topic-table th:first-child { text-align: left; padding-left: 0; }
+  .topic-table td { padding: 8px; border-top: 0.5px solid var(--border); color: var(--text2); text-align: right; }
+  .topic-table td:first-child { text-align: left; padding-left: 0; color: var(--text); }
+  .vis-bar-wrap { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+  .vis-mini { width: 60px; height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .vis-mini-fill { height: 100%; border-radius: 2px; background: var(--blue); }
+  .tag { display: inline-flex; font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 999px; }
+  .tag-zero  { background: var(--red-dim);   color: var(--red); }
+  .tag-low   { background: var(--amber-dim); color: var(--amber); }
+  .tag-mid   { background: var(--blue-dim);  color: var(--blue); }
+  .tag-high  { background: var(--green-dim); color: var(--green); }
+
+  /* Sentiment donuts */
+  .sentiment-row { display: flex; gap: 12px; justify-content: space-around; flex-wrap: wrap; }
+  .sent-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .sent-engine { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .sent-score { font-size: 20px; font-weight: 600; color: var(--text); }
+  .donut-wrap { position: relative; width: 72px; height: 72px; }
+
+  /* Loading spinner */
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.1); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .footer { margin-top: 32px; padding-top: 16px; border-top: 0.5px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text3); flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+
+<!-- API Key Modal -->
+<div id="key-modal">
+  <div class="modal-box">
+    <h2>Connect to Peec AI</h2>
+    <p>This dashboard uses the Anthropic API + Peec AI MCP to fetch live data. You need an Anthropic API key to power it.</p>
+    <div class="modal-steps">
+      <div class="modal-step"><span class="step-num">1</span><span>Go to <strong>console.anthropic.com</strong> → API Keys → Create Key</span></div>
+      <div class="modal-step"><span class="step-num">2</span><span>Copy the key (starts with <code>sk-ant-...</code>)</span></div>
+      <div class="modal-step"><span class="step-num">3</span><span>Paste it below — saved in your browser only</span></div>
+    </div>
+    <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off" />
+    <p class="modal-hint">Your key is stored in localStorage and never sent anywhere except api.anthropic.com</p>
+    <div style="display:flex;gap:8px;">
+      <button class="btn" id="key-submit-btn" style="flex:1">Connect →</button>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+  <div class="header">
+    <div>
+      <div style="margin-bottom:4px"><span class="logo-dot"></span><span class="brand-label">AEO Dashboard</span></div>
+      <h1>All Masters Plumbing</h1>
+      <span class="subtitle" id="date-range-label">May 6 – Jun 4, 2026</span>
+    </div>
+    <div class="controls">
+      <div class="date-group">
+        <label>From</label>
+        <input type="date" id="start-date" value="2026-05-06" />
+        <span class="date-sep">–</span>
+        <label>To</label>
+        <input type="date" id="end-date" value="2026-06-04" />
+      </div>
+      <button class="btn" id="refresh-btn">↻ Refresh</button>
+      <button class="btn btn-ghost" id="change-key-btn">API key</button>
+    </div>
+  </div>
+
+  <div id="status-bar">
+    <div class="status-dot dot-loading" id="status-dot"></div>
+    <span id="status-text">Waiting for API key…</span>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span class="kpi-label">AI Visibility</span><span class="kpi-value" id="kpi-visibility">—</span><span class="kpi-badge badge-green" id="kpi-vis-badge">&nbsp;</span></div>
+    <div class="kpi"><span class="kpi-label">Share of Voice</span><span class="kpi-value" id="kpi-sov">—</span><span class="kpi-badge badge-blue" id="kpi-sov-badge">&nbsp;</span></div>
+    <div class="kpi"><span class="kpi-label">Sentiment</span><span class="kpi-value" id="kpi-sentiment">—</span><span class="kpi-badge badge-amber" id="kpi-sent-badge">&nbsp;</span></div>
+    <div class="kpi"><span class="kpi-label">Avg. Position</span><span class="kpi-value" id="kpi-position">—</span><span class="kpi-badge badge-green" id="kpi-pos-badge">&nbsp;</span></div>
+    <div class="kpi"><span class="kpi-label">Total Mentions</span><span class="kpi-value" id="kpi-mentions">—</span><span class="kpi-badge badge-blue">30 days</span></div>
+  </div>
+
+  <div class="panel-grid">
+    <div class="panel">
+      <p class="panel-title">Visibility trend (daily)</p>
+      <div class="chart-wrap" style="height:180px"><canvas id="trendChart" role="img" aria-label="Daily visibility trend"></canvas></div>
+    </div>
+    <div class="panel">
+      <p class="panel-title">Visibility by AI engine</p>
+      <div class="chart-wrap" style="height:180px"><canvas id="engineChart" role="img" aria-label="Visibility by engine"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel-grid">
+    <div class="panel">
+      <p class="panel-title">Competitor visibility</p>
+      <div id="comp-list" style="min-height:120px;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:12px">Waiting for data…</div>
+    </div>
+    <div class="panel">
+      <p class="panel-title">Share of voice vs sentiment</p>
+      <div class="chart-wrap" style="height:200px"><canvas id="sovChart" role="img" aria-label="SOV vs sentiment"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <p class="panel-title">Topic breakdown</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start">
+      <div class="chart-wrap" style="height:240px"><canvas id="topicChart" role="img" aria-label="Visibility by topic"></canvas></div>
+      <div style="overflow-x:auto">
+        <table class="topic-table">
+          <thead><tr><th>Topic</th><th>Visibility</th><th>SOV</th><th>Sent.</th><th>Pos.</th></tr></thead>
+          <tbody id="topic-tbody"><tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text3)">Waiting for data…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <p class="panel-title">Sentiment by AI engine</p>
+    <div class="sentiment-row" id="sentiment-row" style="min-height:80px;align-items:center;justify-content:center;color:var(--text3);font-size:12px">Waiting for data…</div>
+  </div>
+
+  <div class="footer">
+    <span>Powered by Peec AI · Anthropic Claude</span>
+    <span id="last-updated">—</span>
+  </div>
+</div>
+
+<script>
+// ── CONFIG — replace with your actual values ───────────────────────
+const PROJECT_ID  = 'or_398b739e-84d7-49a2-9680-86a1e1f9c198';
+const OWN_BRAND_ID = 'kw_80401cc0-8405-43db-8bea-5823ac5f2c55';
+const MCP_SERVER_URL = 'https://api.peec.ai/mcp';
+
+// ── STATE ──────────────────────────────────────────────────────────
+let ANTHROPIC_KEY = localStorage.getItem('anthropic_api_key') || '';
+let charts = {};
+
+// ── DOM ────────────────────────────────────────────────────────────
+const keyModal  = document.getElementById('key-modal');
+const keyInput  = document.getElementById('api-key-input');
+const statusDot = document.getElementById('status-dot');
+const statusTxt = document.getElementById('status-text');
+
+// ── INIT ───────────────────────────────────────────────────────────
+if (ANTHROPIC_KEY) { keyModal.classList.add('hidden'); loadAll(); }
+
+document.getElementById('key-submit-btn').addEventListener('click', () => {
+  const k = keyInput.value.trim();
+  if (!k) return;
+  ANTHROPIC_KEY = k;
+  localStorage.setItem('anthropic_api_key', k);
+  keyModal.classList.add('hidden');
+  loadAll();
+});
+keyInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('key-submit-btn').click(); });
+document.getElementById('change-key-btn').addEventListener('click', () => { keyInput.value = ''; keyModal.classList.remove('hidden'); });
+document.getElementById('refresh-btn').addEventListener('click', () => { if (ANTHROPIC_KEY) loadAll(); else keyModal.classList.remove('hidden'); });
+
+// ── CALL CLAUDE WITH PEEC MCP ──────────────────────────────────────
+async function callClaude(prompt) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': ANTHROPIC_KEY,
+      'anthropic-version': '2023-06-01',
+      'anthropic-beta': 'mcp-client-2025-04-04'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 4000,
+      mcp_servers: [{ type: 'url', url: MCP_SERVER_URL, name: 'peec-ai' }],
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Anthropic API ${res.status}: ${err}`);
+  }
+  return res.json();
+}
+
+// ── EXTRACT JSON FROM CLAUDE RESPONSE ─────────────────────────────
+function extractJSON(data) {
+  const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+  const match = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  if (!match) throw new Error('No JSON found in response');
+  return JSON.parse(match[1] || match[0]);
+}
+
+// ── LOAD ALL DATA ─────────────────────────────────────────────────
+async function loadAll() {
+  setStatus('loading', 'Fetching live data via Claude + Peec AI…');
+  document.getElementById('refresh-btn').disabled = true;
+  const start = document.getElementById('start-date').value;
+  const end   = document.getElementById('end-date').value;
+
+  try {
+    // Single prompt to fetch all data at once
+    const prompt = `You are a data assistant. Use the Peec AI MCP tools to fetch data for this dashboard.
+
+Project ID: ${PROJECT_ID}
+Own brand ID: ${OWN_BRAND_ID}
+Date range: ${start} to ${end}
+
+Please call get_brand_report 4 times:
+1. Overall: no dimensions, no brand filter — get all brands
+2. By engine: dimensions=["model_channel_id"], filter brand_id in ["${OWN_BRAND_ID}"]
+3. By date: dimensions=["date"], filter brand_id in ["${OWN_BRAND_ID}"], order_by date asc, limit 500
+4. By topic: dimensions=["topic_id"], filter brand_id in ["${OWN_BRAND_ID}"], order_by visibility desc, limit 200
+
+Return ONLY a JSON object with this exact structure (no explanation):
+\`\`\`json
+{
+  "overall": [ { "brand_id":"...", "brand_name":"...", "visibility":0.0, "mention_count":0, "share_of_voice":0.0, "sentiment":0.0, "position":0.0 } ],
+  "byEngine": [ { "model_channel_id":"...", "model_channel_name":"...", "visibility":0.0, "sentiment":0.0, "position":0.0 } ],
+  "byDate":   [ { "date":"YYYY-MM-DD", "visibility":0.0 } ],
+  "byTopic":  [ { "topic_id":"...", "topic_name":"...", "visibility":0.0, "share_of_voice":0.0, "sentiment":0.0, "position":0.0 } ]
+}
+\`\`\``;
+
+    const response = await callClaude(prompt);
+    const data = extractJSON(response);
+    renderAll(data);
+    setStatus('ok', `Live data · Updated ${new Date().toLocaleTimeString()}`);
+    document.getElementById('last-updated').textContent = `Updated ${new Date().toLocaleString()}`;
+    updateDateLabel();
+  } catch (err) {
+    setStatus('error', `Error: ${err.message}`);
+    console.error(err);
+  }
+  document.getElementById('refresh-btn').disabled = false;
+}
+
+// ── RENDER ────────────────────────────────────────────────────────
+function renderAll(data) {
+  const own = (data.overall || []).find(r => r.brand_id === OWN_BRAND_ID) || {};
+  renderKPIs(own);
+  renderTrend(data.byDate || []);
+  renderEngine(data.byEngine || []);
+  renderCompetitors(data.overall || []);
+  renderSOV((data.overall || []).filter(r => r.visibility > 0).slice(0, 5));
+  renderTopics(data.byTopic || []);
+  renderSentimentDonuts(data.byEngine || []);
+}
+
+function renderKPIs(own) {
+  const vis  = own.visibility  ? (own.visibility * 100).toFixed(1)  + '%' : '—';
+  const sov  = own.share_of_voice ? (own.share_of_voice * 100).toFixed(1) + '%' : '—';
+  const sent = own.sentiment   ? Math.round(own.sentiment)  : '—';
+  const pos  = own.position    ? own.position.toFixed(1)    : '—';
+  const men  = own.mention_count || '—';
+  document.getElementById('kpi-visibility').textContent = vis;
+  document.getElementById('kpi-sov').textContent        = sov;
+  document.getElementById('kpi-sentiment').textContent  = sent;
+  document.getElementById('kpi-position').textContent   = pos;
+  document.getElementById('kpi-mentions').textContent   = men;
+  document.getElementById('kpi-vis-badge').textContent  = '↑ #1 brand';
+  document.getElementById('kpi-sov-badge').textContent  = 'Leads market';
+  document.getElementById('kpi-sent-badge').textContent = sent >= 65 ? 'Positive' : sent >= 55 ? 'Neutral' : 'Mixed';
+  document.getElementById('kpi-pos-badge').textContent  = pos <= 2 ? 'Top 2' : pos <= 3 ? 'Top 3' : 'Pos ' + pos;
+}
+
+function renderTrend(rows) {
+  const labels = rows.map(r => { const d = new Date(r.date); return (d.getMonth()+1)+'/'+(d.getDate()); });
+  const vals   = rows.map(r => parseFloat((r.visibility * 100).toFixed(1)));
+  destroyChart('trendChart');
+  charts.trend = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: { labels, datasets: [{ data: vals, borderColor: '#4f8ef7', backgroundColor: 'rgba(79,142,247,0.08)', borderWidth: 2, pointRadius: 2, fill: true, tension: 0.3 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y.toFixed(1)+'%' } } }, scales: { x: { ticks: { color:'#4a5568', font:{size:10}, maxTicksLimit:8 }, grid:{color:'rgba(255,255,255,0.04)'} }, y: { ticks:{color:'#4a5568',font:{size:10},callback:v=>v+'%'}, grid:{color:'rgba(255,255,255,0.04)'}, min:0 } } }
+  });
+}
+
+function renderEngine(rows) {
+  const nameMap = { 'perplexity-0':'Perplexity', 'google-0':'AI Overview', 'openai-0':'ChatGPT' };
+  const colorMap = { 'perplexity-0':'#3ecf8e', 'google-0':'#4f8ef7', 'openai-0':'#f59e0b' };
+  const filtered = rows.filter(r => nameMap[r.model_channel_id]);
+  destroyChart('engineChart');
+  charts.engine = new Chart(document.getElementById('engineChart'), {
+    type: 'bar',
+    data: { labels: filtered.map(r => nameMap[r.model_channel_id]), datasets: [{ data: filtered.map(r => parseFloat((r.visibility*100).toFixed(1))), backgroundColor: filtered.map(r => colorMap[r.model_channel_id]), borderRadius: 5, borderSkipped: false }] },
+    options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}}}, scales:{x:{ticks:{color:'#4a5568',font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(255,255,255,0.04)'}},y:{ticks:{color:'#8a93a2',font:{size:12}},grid:{display:false}}} }
+  });
+}
+
+function renderCompetitors(rows) {
+  const sorted = rows.filter(r => r.visibility > 0).sort((a,b) => b.visibility - a.visibility);
+  const max = sorted[0]?.visibility || 1;
+  document.getElementById('comp-list').innerHTML = sorted.map(r => {
+    const isOwn = r.brand_id === OWN_BRAND_ID;
+    const pct   = (r.visibility * 100).toFixed(1);
+    const barW  = ((r.visibility / max) * 100).toFixed(1);
+    return `<div class="comp-row"><span class="comp-name ${isOwn?'own':''}">${r.brand_name}</span><div class="comp-track"><div class="comp-fill" style="width:${barW}%;background:${isOwn?'#4f8ef7':'#2a3040'}"></div></div><span class="comp-pct">${pct}%</span></div>`;
+  }).join('');
+}
+
+function renderSOV(rows) {
+  const labels   = rows.map(r => r.brand_name.replace(' Plumbing','').replace(' Sewer Repair','').replace('All Masters Plumbing','All Masters'));
+  const sovData  = rows.map(r => parseFloat((r.share_of_voice*100).toFixed(1)));
+  const sentData = rows.map(r => r.sentiment ? Math.round(r.sentiment) : 0);
+  destroyChart('sovChart');
+  charts.sov = new Chart(document.getElementById('sovChart'), {
+    type: 'bar',
+    data: { labels, datasets: [{ label:'SOV %', data:sovData, backgroundColor:'#4f8ef7', borderRadius:3, borderSkipped:false }, { label:'Sentiment', data:sentData, backgroundColor:'#3ecf8e', borderRadius:3, borderSkipped:false }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{color:'#4a5568',font:{size:10}},grid:{display:false}},y:{ticks:{color:'#4a5568',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},max:80}} }
+  });
+}
+
+function renderTopics(rows) {
+  const named = rows.filter(r => r.topic_name);
+  destroyChart('topicChart');
+  charts.topic = new Chart(document.getElementById('topicChart'), {
+    type: 'bar',
+    data: { labels: named.map(r=>r.topic_name), datasets: [{ data: named.map(r=>parseFloat((r.visibility*100).toFixed(1))), backgroundColor: named.map(r => r.visibility>=0.5?'#4f8ef7':r.visibility>=0.2?'#3ecf8e':r.visibility>=0.05?'#f59e0b':'#2a3040'), borderRadius:4, borderSkipped:false }] },
+    options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.x.toFixed(1)+'%'}}}, scales:{x:{ticks:{color:'#4a5568',font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(255,255,255,0.04)'}},y:{ticks:{color:'#8a93a2',font:{size:10}},grid:{display:false}}} }
+  });
+  document.getElementById('topic-tbody').innerHTML = named.map(r => {
+    const vis  = (r.visibility*100).toFixed(1);
+    const sov  = r.share_of_voice ? (r.share_of_voice*100).toFixed(1)+'%' : '—';
+    const sent = r.sentiment ? Math.round(r.sentiment) : '—';
+    const pos  = r.position ? r.position.toFixed(1) : '—';
+    const tag  = r.visibility>=0.5?'tag-high':r.visibility>=0.2?'tag-mid':r.visibility>=0.05?'tag-low':'tag-zero';
+    return `<tr><td>${r.topic_name}</td><td><div class="vis-bar-wrap"><div class="vis-mini"><div class="vis-mini-fill" style="width:${vis}%"></div></div><span class="tag ${tag}">${vis}%</span></div></td><td>${sov}</td><td>${sent}</td><td>${pos}</td></tr>`;
+  }).join('');
+}
+
+function renderSentimentDonuts(rows) {
+  const nameMap  = { 'perplexity-0':'Perplexity', 'google-0':'AI Overview', 'openai-0':'ChatGPT' };
+  const colorMap = { 'perplexity-0':'#3ecf8e', 'google-0':'#4f8ef7', 'openai-0':'#f59e0b' };
+  const filtered = rows.filter(r => nameMap[r.model_channel_id] && r.sentiment);
+  document.getElementById('sentiment-row').innerHTML = filtered.map(r =>
+    `<div class="sent-item"><span class="sent-engine">${nameMap[r.model_channel_id]}</span><div class="donut-wrap"><canvas id="donut-${r.model_channel_id}"></canvas></div><span class="sent-score">${Math.round(r.sentiment)}</span><span class="tag ${r.sentiment>=65?'tag-high':r.sentiment>=55?'tag-mid':'tag-low'}">${r.sentiment>=65?'Positive':r.sentiment>=55?'Neutral':'Mixed'}</span></div>`
+  ).join('');
+  filtered.forEach(r => {
+    const s = Math.round(r.sentiment);
+    new Chart(document.getElementById(`donut-${r.model_channel_id}`), {
+      type: 'doughnut',
+      data: { datasets: [{ data:[s,100-s], backgroundColor:[colorMap[r.model_channel_id],'rgba(255,255,255,0.06)'], borderWidth:0 }] },
+      options: { cutout:'72%', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{enabled:false}} }
+    });
+  });
+}
+
+function setStatus(type, msg) {
+  statusDot.className = 'status-dot ' + (type==='loading'?'dot-loading':type==='ok'?'dot-ok':'dot-err');
+  statusTxt.textContent = msg;
+}
+function destroyChart(id) { const c = Chart.getChart(id); if (c) c.destroy(); }
+function updateDateLabel() {
+  const fmt = d => new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  document.getElementById('date-range-label').textContent = `${fmt(document.getElementById('start-date').value)} – ${fmt(document.getElementById('end-date').value)}`;
+}
+</script>
+</body>
+</html>
